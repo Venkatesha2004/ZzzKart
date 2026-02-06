@@ -1,0 +1,62 @@
+package com.digital.app.usercontrollers;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.digital.app.entites.Product;
+import com.digital.app.entites.User;
+import com.digital.app.userservices.ProductServiceContract;
+
+import jakarta.servlet.http.HttpServletRequest;
+@RestController
+@RequestMapping("/api/products")
+@CrossOrigin(origins = "http://localhost:5173",allowCredentials = "true")
+public class productController {
+private final ProductServiceContract productservice;
+
+public productController(ProductServiceContract productservice) {
+	super();
+	this.productservice = productservice;
+}
+@GetMapping
+public ResponseEntity<Map<String,Object>> getProducts(@RequestParam(required = false) String category,HttpServletRequest request){
+	try {
+	User authenticatedUser = (User) request.getAttribute("authenticatedUser");
+		if(authenticatedUser==null) {
+			return ResponseEntity.status(401).body(Map.of("error","Unauthorrised access"));
+		}
+		Map<String,Object> response=new HashMap<>();
+		Map<String,String> userinfo=new HashMap<>(); 
+		userinfo.put("name",authenticatedUser.getUsername());
+		userinfo.put("role",authenticatedUser.getRole().name());
+		response.put("user", userinfo);
+		List<Product> products=productservice.getProductByCategory(category);
+		List<Map<String,Object>> productList=new ArrayList<>();
+		for (Product product:products) {
+			Map<String,Object> productDetails=new HashMap<>();
+			productDetails.put("product_id", product.getProductId());
+			productDetails.put("name",product.getName());
+			productDetails.put("description",product.getDescription());
+			productDetails.put("price",product.getPrice());
+			productDetails.put("stock",product.getStock());
+			List<String> images=productservice.getProductImages(product.getProductId());
+			productDetails.put("images",images);
+			productList.add(productDetails);
+		}
+		response.put("products", productList);
+		return ResponseEntity.ok(response);
+	}
+	catch(RuntimeException e) {
+		return ResponseEntity.badRequest().body(Map.of("error",e.getMessage()));
+	}
+}
+}
